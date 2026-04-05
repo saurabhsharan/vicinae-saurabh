@@ -47,6 +47,30 @@ bool revealInFileManager(const std::filesystem::path &path) {
   return reply.isValid();
 }
 
+// [file-dialog-pickers integration]
+// If a KDE file chooser dialog is open, navigate/select directly in it instead of
+// opening the file manager. Uses the com.saurabh.FileDialogControl DBus interface
+// exposed by our xdg-desktop-portal-kde fork. Returns false if no dialog is active
+// or the portal isn't running, so callers can fall back to normal file manager behavior.
+bool navigateFileDialog(const std::filesystem::path &path) {
+  QDBusInterface iface("org.freedesktop.impl.portal.desktop.kde", "/org/freedesktop/portal/desktop",
+                       "com.saurabh.FileDialogControl", QDBusConnection::sessionBus());
+
+  if (!iface.isValid()) { return false; }
+
+  QDBusReply<QStringList> const dialogs = iface.call("GetActiveDialogs");
+  if (!dialogs.isValid() || dialogs.value().isEmpty()) { return false; }
+
+  std::error_code ec;
+  if (fs::is_directory(path, ec)) {
+    QDBusReply<QVariantMap> const reply = iface.call("NavigateTo", QString::fromStdString(path.string()));
+    return reply.isValid() && reply.value().value("success").toBool();
+  }
+
+  QDBusReply<QVariantMap> const reply = iface.call("SelectFile", QString::fromStdString(path.string()));
+  return reply.isValid() && reply.value().value("success").toBool();
+}
+
 std::optional<fs::path> containingFolderTarget(const fs::path &path) {
   std::error_code ec;
 
@@ -252,6 +276,10 @@ bool XdgAppDatabase::showInFileBrowser(const fs::path &path, bool select) const 
   if (!browser) { return false; }
 
   if (!select) { return launch(*browser, {path.c_str()}); }
+
+  // [file-dialog-pickers integration] Try to navigate an open file dialog first.
+  // Falls through to normal file manager reveal if no dialog is active.
+  if (navigateFileDialog(path)) { return true; }
 
   std::error_code ec;
   if (fs::exists(path, ec) && revealInFileManager(path)) { return true; }
