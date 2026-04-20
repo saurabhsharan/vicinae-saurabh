@@ -7,7 +7,7 @@ static const std::unordered_map<Keybind, KeybindInfo> infos{
 		.name = "Toggle action panel",
 		.description = "Toggle the action panel to access and filter through the list of available actions for the currently selected item",
 		.icon = "switch",
-		.dflt = Keyboard::Shortcut(Qt::Key_B, Qt::ControlModifier)
+		.dflt = Keyboard::Shortcut(Qt::Key_B, Qt::MetaModifier)
 	}},
 	{Keybind::OpenSearchAccessorySelector, KeybindInfo{
 		.id = "open-search-filter", 

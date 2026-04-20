@@ -57,7 +57,7 @@ public:
 
   QString toBindingSequence() const;
 
-  // Human-readable display form for UI badges (e.g. "Ctrl+B", "Shift+Enter")
+  // Human-readable display form for UI badges (e.g. "Super+B", "Shift+Enter")
   QString toDisplayString() const;
   QVariantList toDisplayTokens() const;
   Shortcut &modded(Qt::KeyboardModifier mod);

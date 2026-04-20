@@ -161,7 +161,7 @@
 		// common shortcuts
 		"open-search-filter": "control+P",
 		"open-settings": "control+,",
-		"toggle-action-panel": "control+B",
+		"toggle-action-panel": "super+B",
 
 		// used to assign shortcuts to generic actions
 		// if an extension provides a specific kind of action, it is encouraged to use shortcuts as defined here.
