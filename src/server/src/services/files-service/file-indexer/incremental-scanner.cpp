@@ -1,6 +1,7 @@
 #include "utils/utils.hpp"
 #include "incremental-scanner.hpp"
 #include "services/files-service/file-indexer/filesystem-walker.hpp"
+#include "services/files-service/file-indexer/path-filters.hpp"
 #include <QDebug>
 #include <memory>
 #include <unordered_set>
@@ -9,6 +10,8 @@
 namespace fs = std::filesystem;
 
 void IncrementalScanner::processDirectory(const std::filesystem::path &root) {
+  if (file_indexer::isAlwaysExcludedPath(root)) { return; }
+
   auto indexedFiles = m_read_db->listIndexedDirectoryFiles(root);
   std::unordered_set<fs::path> const existingFiles(indexedFiles.begin(), indexedFiles.end());
   std::unordered_set<fs::path> currentFiles;
@@ -22,7 +25,8 @@ void IncrementalScanner::processDirectory(const std::filesystem::path &root) {
 
     // XXX - We may want to differenciate between new files and already existing later
     // especially if we start indexing file content as well.
-    currentFiles.insert(entry.path());
+    const auto entryPath = entry.path();
+    currentFiles.insert(entryPath);
   }
 
   for (const auto &path : indexedFiles) {
@@ -39,6 +43,8 @@ IncrementalScanner::getScannableDirectories(const fs::path &path, std::optional<
   std::vector<fs::path> scannableDirs;
   std::error_code ec;
   FileSystemWalker walker;
+
+  if (file_indexer::isAlwaysExcludedPath(path)) { return scannableDirs; }
 
   /**
    * We could have used the max last modified time of indexed files under this path

@@ -345,6 +345,7 @@ set(SRCS
 	src/services/files-service/file-indexer/file-indexer.hpp
 	src/services/files-service/file-indexer/file-indexer.cpp
 	src/services/files-service/file-indexer/filesystem-walker.cpp
+	src/services/files-service/file-indexer/path-filters.hpp
 	src/services/files-service/file-indexer/relevancy-scorer.cpp
 	src/services/files-service/file-indexer/incremental-scanner.cpp
 	src/services/files-service/file-indexer/indexer-scanner.cpp

@@ -1,6 +1,7 @@
 #include "file-indexer-db.hpp"
 #include "scan.hpp"
 #include "vicinae.hpp"
+#include "services/files-service/file-indexer/path-filters.hpp"
 #include "services/files-service/file-indexer/relevancy-scorer.hpp"
 #include "utils/migration-manager/migration-manager.hpp"
 #include "utils/utils.hpp"
@@ -334,6 +335,8 @@ void FileIndexerDatabase::indexEvents(const std::vector<FileEvent> &events) {
     QSqlQuery *activeQuery;
 
     for (const auto &event : events) {
+      if (event.type == FileEventType::Modify && file_indexer::isAlwaysExcludedPath(event.path)) { continue; }
+
       switch (event.type) {
       case FileEventType::Modify: {
         using namespace std::chrono;
@@ -396,6 +399,8 @@ void FileIndexerDatabase::indexFiles(const std::vector<std::filesystem::path> &p
     double score = 1.0;
 
     for (const auto &path : paths) {
+      if (file_indexer::isAlwaysExcludedPath(path)) { continue; }
+
       if (auto lastModified = fs::last_write_time(path, ec); !ec) {
         using namespace std::chrono;
         auto sctp = clock_cast<system_clock>(lastModified);

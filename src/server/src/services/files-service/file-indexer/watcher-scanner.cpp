@@ -1,5 +1,6 @@
 #include "watcher-scanner.hpp"
 #include "scan.hpp"
+#include "services/files-service/file-indexer/path-filters.hpp"
 #include <QtLogging>
 #include <filesystem>
 #include <utility>
@@ -47,16 +48,22 @@ void WatcherScanner::handleMessage(const wtr::event &ev) {
   }
 }
 
+bool WatcherScanner::shouldIgnoreEventPath(const std::filesystem::path &path) const {
+  if (file_indexer::isAlwaysExcludedPath(path)) { return true; }
+
+  for (const auto &excludedPath : scan.excludedFilenames) {
+    auto eventPathStr = path.string();
+    auto excludedPathStr = excludedPath;
+    if (eventPathStr.ends_with(excludedPathStr)) { return true; }
+  }
+
+  return false;
+}
+
 void WatcherScanner::handleEvent(const wtr::event &ev) {
   if (ev.path_type == wtr::event::path_type::watcher) {
     handleMessage(ev);
     return;
-  }
-
-  for (const auto &excludedPath : scan.excludedFilenames) {
-    auto eventPathStr = ev.path_name.string();
-    auto excludedPathStr = excludedPath;
-    if (eventPathStr.ends_with(excludedPathStr)) { return; }
   }
 
   // WHY
@@ -69,18 +76,24 @@ void WatcherScanner::handleEvent(const wtr::event &ev) {
   switch (ev.effect_type) {
   case wtr::event::effect_type::create:
   case wtr::event::effect_type::modify:
+    if (shouldIgnoreEventPath(ev.path_name)) { return; }
     m_writer->indexEvents({FileEvent(FileEventType::Modify, ev.path_name, toFileTimeType(ev.effect_time))});
     break;
 
   case wtr::event::effect_type::destroy:
+    if (shouldIgnoreEventPath(ev.path_name)) { return; }
     m_writer->indexEvents({FileEvent(FileEventType::Delete, ev.path_name, toFileTimeType(ev.effect_time))});
     break;
 
   case wtr::event::effect_type::rename:
-    m_writer->indexEvents({FileEvent(FileEventType::Delete, ev.path_name, toFileTimeType(ev.effect_time))});
+    if (!shouldIgnoreEventPath(ev.path_name)) {
+      m_writer->indexEvents({FileEvent(FileEventType::Delete, ev.path_name, toFileTimeType(ev.effect_time))});
+    }
     if (ev.associated) { // Sometimes we don't get the associated event, looking more into it
-      m_writer->indexEvents({FileEvent(FileEventType::Modify, ev.associated->path_name,
-                                       toFileTimeType(ev.associated->effect_time))});
+      if (!shouldIgnoreEventPath(ev.associated->path_name)) {
+        m_writer->indexEvents({FileEvent(FileEventType::Modify, ev.associated->path_name,
+                                         toFileTimeType(ev.associated->effect_time))});
+      }
     } else {
       qWarning() << "Got rename event for" << ev.path_name.c_str() << ", but didn't get any associated event";
     }

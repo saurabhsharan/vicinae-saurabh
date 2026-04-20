@@ -1,4 +1,5 @@
 #include "services/files-service/file-indexer/filesystem-walker.hpp"
+#include "services/files-service/file-indexer/path-filters.hpp"
 #include "utils/utils.hpp"
 #include <chrono>
 #include <cstdlib>
@@ -118,6 +119,11 @@ void FileSystemWalker::walk(const fs::path &root, const WalkCallback &callback) 
     return;
   }
 
+  if (file_indexer::isAlwaysExcludedPath(root)) {
+    if (m_verbose) { qInfo() << "FileSystemWalker: excluding always-excluded path" << root.c_str(); }
+    return;
+  }
+
   dirStack.push(root);
 
   while (!dirStack.empty()) {
@@ -141,6 +147,10 @@ void FileSystemWalker::walk(const fs::path &root, const WalkCallback &callback) 
         continue;
       }
 
+      if (file_indexer::isAlwaysExcludedPath(path)) {
+        if (m_verbose) { qInfo() << "FileSystemWalker: excluding always-excluded path" << path.c_str(); }
+        continue;
+      }
       if (std::ranges::find(EXCLUDED_PATHS, path) != EXCLUDED_PATHS.end()) { continue; }
       if (std::ranges::find(EXCLUDED_FILENAMES, path.filename()) != EXCLUDED_FILENAMES.end()) { continue; }
       if (isIgnored(path)) {
